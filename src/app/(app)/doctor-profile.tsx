@@ -6,6 +6,7 @@ import { File } from 'expo-file-system';
 import { domainApi } from '@/api/domain';
 import { SpecialtyMultiSelect, type SpecialtyChoice } from '@/components/specialty-multi-select';
 import { mediaUrl } from '@/config/api';
+import { Brand } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useFilterOptions } from '@/hooks/use-filter-options';
 import type { Doctor, DoctorSpecialtyValue } from '@/types/domain';
@@ -16,7 +17,6 @@ function specialtyId(value: DoctorSpecialtyValue): string {
 }
 
 export default function DoctorProfileScreen() {
-  const theme = useTheme();
   const { user } = useAuth();
   const isDoctor = Boolean(user && roleName(user.role) === 'doctor');
   const userId = user?.id;

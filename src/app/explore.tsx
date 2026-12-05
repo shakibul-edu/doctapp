@@ -40,8 +40,8 @@ export default function DoctorsScreen() {
       setSearchDraft(params.search ?? '');
       setSearch(params.search ?? '');
       const selectedSpecialties = params.specialty ? [params.specialty] : [];
-      setSpecializations(selectedSpecialties);
-      setDraftSpecializations(selectedSpecialties);
+      setSpecialties(selectedSpecialties);
+      setDraftSpecialties(selectedSpecialties);
       const selectedHospitals = params.hospital ? [params.hospital] : [];
       setHospitals(selectedHospitals);
       setDraftHospitals(selectedHospitals);

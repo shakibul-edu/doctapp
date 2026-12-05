@@ -78,7 +78,7 @@ function PatientHome() {
   }, [user]);
 
   const featuredDoctors = doctors.doctors.slice(0, 3);
-  const specialtyOptions = filters.options.specializations.slice(0, 8);
+  const specialtyOptions = filters.options.specialties.slice(0, 8);
   const upcoming = appointments[0];
   const upcomingDoctor = typeof upcoming?.doctor === 'object' ? upcoming.doctor : null;
   const upcomingChamber = typeof upcoming?.chamber === 'object' ? upcoming.chamber : null;
