@@ -98,15 +98,16 @@ export default function MyAppointmentsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  filters: { gap: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  filter: { minHeight: 36, borderWidth: 1, borderColor: '#D8DAE0', borderRadius: 999, paddingHorizontal: 12, justifyContent: 'center' },
-  filterSelected: { backgroundColor: '#1769aa', borderColor: '#1769aa' },
-  filterText: { textTransform: 'capitalize', fontWeight: '700' },
+  filterBar: { flexGrow: 0, maxHeight: 42 },
+  filters: { gap: 6, paddingHorizontal: 12, paddingVertical: 3 },
+  filter: { minHeight: 34, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, justifyContent: 'center' },
+  filterSelected: { backgroundColor: Brand.primary, borderColor: Brand.primary },
+  filterText: { textTransform: 'capitalize', fontSize: 13, fontWeight: '600' },
   filterTextSelected: { color: '#fff' },
   list: { flexGrow: 1, padding: 16, gap: 12 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
   errorTitle: { fontSize: 18, fontWeight: '700' },
   error: { color: '#b00020', textAlign: 'center' },
-  retry: { minHeight: 48, borderRadius: 10, backgroundColor: '#1769aa', paddingHorizontal: 24, justifyContent: 'center' },
+  retry: { minHeight: 48, borderRadius: 10, backgroundColor: Brand.primary, paddingHorizontal: 24, justifyContent: 'center' },
   retryText: { color: '#fff', fontWeight: '700' },
 });
