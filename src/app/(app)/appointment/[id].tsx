@@ -6,10 +6,13 @@ import { Brand } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { Appointment, Chamber, Doctor } from '@/types/domain';
 import { StatusBadge } from '@/components/status-badge';
-import { errorMessage, formatFee, formatLocalDate, formatLocalTime } from '@/utils/domain';
+import { useAuth } from '@/context/auth';
+import { errorMessage, formatFee, formatLocalDate, formatLocalTime, roleName } from '@/utils/domain';
 
 export default function AppointmentDetailScreen() {
   const theme = useTheme();
+  const { user } = useAuth();
+  const role = roleName(user?.role ?? '');
   const { id, justBooked } = useLocalSearchParams<{ id: string; justBooked?: string }>();
   const [appointment, setAppointment] = useState<Appointment | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,6 +57,10 @@ export default function AppointmentDetailScreen() {
   const chamber = typeof appointment.chamber === 'object' ? appointment.chamber as Chamber : null;
   const status = String(appointment.status).toUpperCase();
   const canCancel = appointment.can_cancel !== false && (status === 'PENDING' || status === 'CONFIRMED');
+  const patientProfileId = typeof appointment.patient === 'object'
+    ? String(appointment.patient.id)
+    : appointment.patient;
+  const canOpenReports = (role === 'doctor' || role === 'assistant') && Boolean(patientProfileId);
   return (
     <>
       <Stack.Screen options={{ title: 'Appointment details' }} />
@@ -84,6 +91,17 @@ export default function AppointmentDetailScreen() {
           </View>
         )}
         {appointment.cancellation_reason && <><Text style={[styles.label, { color: theme.textSecondary }]}>Cancellation reason</Text><Text style={[styles.value, { color: theme.text }]}>{appointment.cancellation_reason}</Text></>}
+        {canOpenReports && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({
+              pathname: '/(app)/medical-reports' as never,
+              params: { patientProfileId },
+            })}
+            style={styles.viewAppointments}>
+            <Text style={styles.viewAppointmentsText}>View patient medical reports</Text>
+          </Pressable>
+        )}
         {justBooked === 'true' ? (
           <Pressable style={styles.viewAppointments} onPress={() => router.replace('/(app)/appointment' as never)}>
             <Text style={styles.viewAppointmentsText}>View my appointments</Text>

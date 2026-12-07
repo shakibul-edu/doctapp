@@ -18,6 +18,23 @@ export type PatientProfile = {
   updated_at: string;
 };
 
+export type MedicalReportImage = {
+  id: string;
+  url: string;
+  created_at: string;
+};
+
+export type MedicalReport = {
+  id: string;
+  patient_id: string;
+  label: string;
+  images: MedicalReportImage[];
+  uploaded_by: string;
+  uploaded_by_name: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Doctor = {
   id: string;
   professional_name?: string | null;

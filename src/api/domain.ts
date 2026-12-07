@@ -3,6 +3,7 @@ import type {
   Chamber, Doctor, DoctorAssistant, DoctorAssistantCreate,
   DoctorFilterOptions, DoctorHospitalOption, DoctorSpecialtyOption, Hospital, Paginated, PatientProfile,
   AvailabilityResponse, Appointment, DoctorSchedule, ScheduleException,
+  MedicalReport,
 } from '@/types/domain';
 
 export type FilterOptionsResponse = DoctorFilterOptions;
@@ -55,6 +56,25 @@ export const domainApi = {
   patientMe: () => request<PatientProfile>('/patients/me/'),
   updatePatientMe: (body: Record<string, unknown> | FormData) =>
     request<PatientProfile>('/patients/me/', { method: 'PATCH', body }),
+  medicalReports: (patientProfileId: string) =>
+    request<Paginated<MedicalReport>>(`/medical-records/patients/${encodeURIComponent(patientProfileId)}/reports/`),
+  createMedicalReport: (patientProfileId: string, body: FormData, onUploadProgress: (progress: number) => void) =>
+    request<MedicalReport>(`/medical-records/patients/${encodeURIComponent(patientProfileId)}/reports/`, {
+      method: 'POST',
+      body,
+      timeoutMs: 120_000,
+      onUploadProgress,
+    }),
+  updateMedicalReport: (
+    patientProfileId: string,
+    reportId: string,
+    body: FormData,
+    onUploadProgress: (progress: number) => void,
+  ) =>
+    request<MedicalReport>(
+      `/medical-records/patients/${encodeURIComponent(patientProfileId)}/reports/${encodeURIComponent(reportId)}/`,
+      { method: 'PATCH', body, timeoutMs: 120_000, onUploadProgress },
+    ),
   doctors: (filters: DoctorFilters = {}, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (filters.search) params.set('search', filters.search);

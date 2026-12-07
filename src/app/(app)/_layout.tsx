@@ -22,5 +22,6 @@ export default function AppLayout() {
     <Stack.Screen name="schedules" options={{ headerShown: true, title: 'Schedule management' }} />
     <Stack.Screen name="schedule-exceptions" options={{ headerShown: true, title: 'Schedule exceptions' }} />
     <Stack.Screen name="doctor-appointments" options={{ headerShown: true, title: 'Appointments' }} />
+    <Stack.Screen name="medical-reports" options={{ headerShown: true, title: 'Medical reports' }} />
   </Stack>;
 }
