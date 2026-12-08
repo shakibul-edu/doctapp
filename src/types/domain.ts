@@ -35,6 +35,17 @@ export type MedicalReport = {
   updated_at: string;
 };
 
+export type ManagedPatient = {
+  id: string;
+  patient_profile_id: string | null;
+  full_name: string;
+  email: string;
+  phone_number: string | null;
+  date_of_birth: string | null;
+  gender: string | null;
+  profile_picture: string | null;
+};
+
 export type Doctor = {
   id: string;
   professional_name?: string | null;
@@ -53,6 +64,11 @@ export type Doctor = {
   verification_status?: 'APPROVED' | 'PENDING' | 'REJECTED' | string | null;
   created_at?: string | null;
   updated_at?: string | null;
+};
+
+export type AssistantDoctor = Doctor & {
+  active?: boolean;
+  can_view_patient_profiles?: boolean;
 };
 
 export type DoctorWrite = {

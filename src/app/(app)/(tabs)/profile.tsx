@@ -1,18 +1,6 @@
-<<<<<<< Updated upstream
-import { Link } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Button, Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useAuth } from '@/context/auth';
-import { mediaUrl } from '@/config/api';
-import { domainApi } from '@/api/domain';
-import type { PatientProfile } from '@/types/domain';
-import { errorMessage, formatDate, roleName } from '@/utils/domain';
-import { Brand } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-=======
-import { Link, type Href } from "expo-router";
+import { Link, useFocusEffect, type Href } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -29,7 +17,7 @@ import { mediaUrl } from "@/config/api";
 import { Brand, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
 import { useTheme } from "@/hooks/use-theme";
-import type { PatientProfile } from "@/types/domain";
+import type { Doctor, PatientProfile } from "@/types/domain";
 import { errorMessage, formatDate, roleName } from "@/utils/domain";
 
 type ProfileSymbol = SymbolViewProps["name"];
@@ -71,6 +59,11 @@ const ACTION_SYMBOLS = {
     android: "local_hospital",
     web: "local_hospital",
   },
+  patients: {
+    ios: "person.3.fill",
+    android: "groups",
+    web: "groups",
+  },
   reports: {
     ios: "doc.text.image",
     android: "medical_information",
@@ -82,40 +75,19 @@ const CHEVRON_SYMBOL: ProfileSymbol = {
   android: "chevron_right",
   web: "chevron_right",
 };
->>>>>>> Stashed changes
 
 export default function ProfileScreen() {
   const theme = useTheme();
   const { user, signOut } = useAuth();
   const [patient, setPatient] = useState<PatientProfile | null>(null);
+  const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-<<<<<<< Updated upstream
-  const [error, setError] = useState('');
-  const load = async (refresh = false) => {
-    if (!user) return;
-    refresh ? setRefreshing(true) : setLoading(true);
-    setError('');
-    try {
-      if (roleName(user.role) === 'patient') setPatient(await domainApi.patientMe());
-    } catch (reason) {
-      setError(errorMessage(reason, 'Unable to load your profile.'));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void load(); }, [user?.id]);
-  if (!user) return <View style={styles.center}>
-    <Text style={styles.title}>Welcome to DocTapp</Text>
-    <Link href="/(auth)/login" style={styles.signInLink}>Sign in</Link>
-  </View>;
-=======
   const [error, setError] = useState("");
   const [failedProfileImageUrl, setFailedProfileImageUrl] = useState<
     string | null
   >(null);
+
   const load = useCallback(
     async (refresh = false) => {
       if (!user) return;
@@ -123,8 +95,12 @@ export default function ProfileScreen() {
       else setLoading(true);
       setError("");
       try {
-        if (roleName(user.role) === "patient")
+        const role = roleName(user.role);
+        if (role === "patient") {
           setPatient(await domainApi.patientMe());
+        } else if (role === "doctor") {
+          setDoctor(await domainApi.doctorMe());
+        }
       } catch (reason) {
         setError(errorMessage(reason, "Unable to load your profile."));
       } finally {
@@ -134,13 +110,17 @@ export default function ProfileScreen() {
     },
     [user],
   );
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void load();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [load]);
-  if (!user)
+
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setTimeout(() => {
+        void load();
+      }, 0);
+      return () => clearTimeout(timer);
+    }, [load]),
+  );
+
+  if (!user) {
     return (
       <ScrollView
         style={{ backgroundColor: theme.background }}
@@ -176,52 +156,29 @@ export default function ProfileScreen() {
         </Link>
       </ScrollView>
     );
->>>>>>> Stashed changes
+  }
+
   const role = roleName(user.role);
-  if (loading) return <View style={[styles.center, { backgroundColor: theme.background }]}><ActivityIndicator color={Brand.primary} /><Text style={{ color: theme.textSecondary }}>Loading profile...</Text></View>;
-  const profileImageUrl = mediaUrl(role === 'patient' ? patient?.profile_picture ?? null : user.profile_image);
-  const linkStyle = [styles.link, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }];
-  return <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={styles.container} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={Brand.primary} />}>
-    <View style={[styles.profileHero, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-      <Image source={profileImageUrl ? { uri: profileImageUrl } : require('@/assets/images/icon.png')} style={styles.image} />
-      <Text style={[styles.title, { color: theme.text }]}>{user.first_name} {user.last_name}</Text>
-      <Text style={{ color: theme.textSecondary }}>{user.email}</Text>
-    </View>
-    {!!error && <Text style={styles.error}>{error}</Text>}
-    {role === 'patient' && patient && <>
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>Personal details</Text>
-      <View style={[styles.detailsCard, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-        <Text style={{ color: theme.text }}>Date of birth: {formatDate(patient.date_of_birth)}</Text>
-        <Text style={{ color: theme.text }}>Gender: {patient.gender || 'Not provided'}</Text>
-        <Text style={{ color: theme.text }}>Address: {patient.address || 'Not provided'}</Text>
-        <Text style={{ color: theme.text }}>Emergency contact: {patient.emergency_contact_name || 'Not provided'}</Text>
-        <Text style={{ color: theme.text }}>Emergency phone: {patient.emergency_contact_phone || 'Not provided'}</Text>
+  if (loading) {
+    return (
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <ActivityIndicator color={Brand.primary} />
+        <Text style={{ color: theme.textSecondary }}>Loading profile...</Text>
       </View>
-<<<<<<< Updated upstream
-      <Link href="/edit-profile" style={linkStyle}>Edit patient profile</Link>
-    </>}
-    {role === 'doctor' && <Link href={'/(app)/doctor-profile' as never} style={linkStyle}>Manage doctor profile</Link>}
-    {role === 'doctor' && <Link href={'/(app)/assistants' as never} style={linkStyle}>Manage assistants</Link>}
-    {(role === 'doctor' || role === 'assistant') && <Link href={'/(app)/chambers' as never} style={linkStyle}>Manage chambers</Link>}
-    {role === 'assistant' && <Link href={'/(app)/associated-doctors' as never} style={linkStyle}>Associated doctors</Link>}
-    <Link href={'/(app)/hospitals' as never} style={linkStyle}>Browse hospitals</Link>
-    {role === 'patient' && <Link href="/change-password" style={linkStyle}>Change password</Link>}
-    {role === 'patient' && <Link href={'/(app)/appointment' as never} style={linkStyle}>My appointments</Link>}
-    {role === 'doctor' && <Link href={'/(app)/schedules' as never} style={linkStyle}>Manage schedules</Link>}
-    {role === 'doctor' && <Link href={'/(app)/schedule-exceptions' as never} style={linkStyle}>Schedule exceptions</Link>}
-    {(role === 'doctor' || role === 'assistant') && <Link href={'/(app)/doctor-appointments' as never} style={linkStyle}>Manage appointments</Link>}
-    <Button title="Sign out" onPress={() => void signOut()} />
-  </ScrollView>;
-=======
     );
+  }
+
   const profileImageUrl = mediaUrl(
     role === "patient"
       ? (patient?.profile_picture ?? null)
-      : user.profile_image,
+      : role === "doctor"
+        ? (doctor?.profile_picture ?? null)
+        : user.profile_image,
   );
   const profileImageFailed =
     profileImageUrl !== null && failedProfileImageUrl === profileImageUrl;
   const actions: ProfileAction[] = [];
+
   if (role === "patient") {
     actions.push(
       {
@@ -295,12 +252,20 @@ export default function ProfileScreen() {
     );
   }
   if (role === "doctor" || role === "assistant") {
-    actions.push({
-      href: "/(app)/doctor-appointments" as Href,
-      label: "Manage appointments",
-      description: "Review and manage patient bookings.",
-      symbol: ACTION_SYMBOLS.appointments,
-    });
+    actions.push(
+      {
+        href: "/(app)/doctor-appointments" as Href,
+        label: "Manage appointments",
+        description: "Review and manage patient bookings.",
+        symbol: ACTION_SYMBOLS.appointments,
+      },
+      {
+        href: "/(app)/patients" as Href,
+        label: "Manage patients",
+        description: "Search patients and view their medical reports.",
+        symbol: ACTION_SYMBOLS.patients,
+      },
+    );
   }
   actions.push({
     href: "/(app)/hospitals" as Href,
@@ -322,9 +287,7 @@ export default function ProfileScreen() {
       }
     >
       <View style={styles.pageHeader}>
-        <Text style={[styles.pageTitle, { color: theme.text }]}>
-          Your profile
-        </Text>
+        <Text style={[styles.pageTitle, { color: theme.text }]}>Your profile</Text>
         <Text style={{ color: theme.textSecondary }}>
           Manage your details and account tools.
         </Text>
@@ -407,9 +370,7 @@ export default function ProfileScreen() {
                   },
                 ]}
               >
-                <Text
-                  style={[styles.detailLabel, { color: theme.textSecondary }]}
-                >
+                <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>
                   {label}
                 </Text>
                 <Text style={[styles.detailValue, { color: theme.text }]}>
@@ -442,15 +403,211 @@ export default function ProfileScreen() {
       </Pressable>
     </ScrollView>
   );
->>>>>>> Stashed changes
 }
+
+function ProfileActionLink({
+  action,
+  theme,
+}: {
+  action: ProfileAction;
+  theme: ReturnType<typeof useTheme>;
+}) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Link href={action.href} asChild>
+      <Pressable
+        style={({ pressed }) => [
+          styles.actionLink,
+          {
+            backgroundColor: theme.backgroundElement,
+            borderColor: hovered ? Brand.primary : theme.backgroundSelected,
+          },
+          hovered && styles.actionHovered,
+          pressed && styles.pressed,
+        ]}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        accessibilityLabel={`${action.label}. ${action.description}`}
+        accessibilityHint={`Opens ${action.label.toLowerCase()}`}
+        accessibilityRole="button"
+      >
+        <View style={styles.actionIcon}>
+          <SymbolView name={action.symbol} size={22} tintColor={Brand.primary} />
+        </View>
+        <View style={styles.actionCopy}>
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={[styles.actionLabel, { color: theme.text }]}
+          >
+            {action.label}
+          </Text>
+          <Text
+            numberOfLines={2}
+            ellipsizeMode="tail"
+            style={[styles.actionDescription, { color: theme.textSecondary }]}
+          >
+            {action.description}
+          </Text>
+        </View>
+        <View style={[styles.actionArrow, { backgroundColor: theme.background }]}>
+          <SymbolView
+            name={CHEVRON_SYMBOL}
+            size={16}
+            tintColor={theme.textSecondary}
+          />
+        </View>
+      </Pressable>
+    </Link>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20, gap: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  profileHero: { alignItems: 'center', borderWidth: 1, borderRadius: 18, padding: 20, gap: 8 },
-  image: { width: 80, height: 80, borderRadius: 40, alignSelf: 'center', backgroundColor: '#BFE3DE' },
-  title: { fontSize: 28, fontWeight: '700', textAlign: 'center' },
-  link: { color: '#1769aa', paddingVertical: 10 },
-  signInLink: { color: '#1769aa', fontSize: 16, fontWeight: '700', paddingVertical: 12 },
-  error: { color: '#b00020' },
+  container: {
+    flexGrow: 1,
+    padding: Spacing.three,
+    paddingBottom: 120,
+    gap: Spacing.three,
+  },
+  guestContainer: {
+    flexGrow: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+    gap: 14,
+  },
+  guestMark: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    backgroundColor: Brand.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guestInitial: { color: "#fff", fontSize: 34, fontWeight: "800" },
+  guestMessage: { textAlign: "center", lineHeight: 21, marginBottom: 8 },
+  guestPrimary: {
+    width: "100%",
+    minHeight: 52,
+    borderRadius: 14,
+    backgroundColor: Brand.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guestPrimaryText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  guestSecondary: {
+    width: "100%",
+    minHeight: 52,
+    borderWidth: 1,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guestSecondaryText: { color: Brand.primary, fontSize: 16, fontWeight: "700" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
+  pageHeader: { gap: Spacing.one },
+  pageTitle: { fontSize: 26, fontWeight: "800" },
+  profileHero: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  avatar: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: Brand.softMint,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  image: { width: 72, height: 72, borderRadius: 36 },
+  profileInfo: { flex: 1, gap: Spacing.one },
+  profileName: { fontSize: 18, fontWeight: "700" },
+  roleBadge: {
+    alignSelf: "flex-start",
+    borderRadius: 999,
+    backgroundColor: Brand.softMint,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  roleText: {
+    color: Brand.primaryDark,
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "capitalize",
+  },
+  title: { fontSize: 28, fontWeight: "700", textAlign: "center" },
+  sectionTitle: { fontSize: 17, fontWeight: "700", marginBottom: -Spacing.two },
+  detailsCard: {
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+  },
+  detailRow: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.two,
+    paddingVertical: Spacing.two,
+  },
+  detailLabel: { width: 112, fontSize: 13 },
+  detailValue: { flex: 1, textAlign: "right", fontSize: 14 },
+  actions: { gap: Spacing.two },
+  actionLink: {
+    minHeight: 78,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.two,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.two,
+    shadowColor: "#10201E",
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  actionHovered: {
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  actionIcon: {
+    width: 42,
+    height: 42,
+    flexShrink: 0,
+    borderRadius: 14,
+    backgroundColor: Brand.softMint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionCopy: { flex: 1, minWidth: 0, gap: 4 },
+  actionLabel: { fontSize: 14, fontWeight: "700" },
+  actionDescription: { fontSize: 12, lineHeight: 16 },
+  actionArrow: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  signOutButton: {
+    minHeight: 52,
+    borderWidth: 1,
+    borderColor: Brand.danger,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  signOutText: { color: Brand.danger, fontSize: 15, fontWeight: "700" },
+  pressed: { opacity: 0.72 },
+  error: { color: Brand.danger, textAlign: "center" },
 });

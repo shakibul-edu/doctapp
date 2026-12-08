@@ -20,6 +20,7 @@ import { Brand, Spacing } from '@/constants/theme';
 import { mediaUrl } from '@/config/api';
 import { useAuth } from '@/context/auth';
 import { useTheme } from '@/hooks/use-theme';
+import { ApiError } from '@/types/auth';
 import type { MedicalReport, MedicalReportImage } from '@/types/domain';
 import { errorMessage, formatLocalDate, roleName } from '@/utils/domain';
 
@@ -40,17 +41,25 @@ function firstParam(value: string | string[] | undefined): string {
 export default function MedicalReportsScreen() {
   const theme = useTheme();
   const { user } = useAuth();
-  const { patientProfileId: patientProfileIdParam } = useLocalSearchParams<{
+  const {
+    patientId: patientIdParam,
+    patientProfileId: patientProfileIdParam,
+    patientName: patientNameParam,
+  } = useLocalSearchParams<{
+    patientId?: string | string[];
     patientProfileId?: string | string[];
+    patientName?: string | string[];
   }>();
   const role = roleName(user?.role ?? '');
-  const requestedPatientProfileId = firstParam(patientProfileIdParam);
+  const requestedPatientId = firstParam(patientIdParam) || firstParam(patientProfileIdParam);
+  const patientName = firstParam(patientNameParam);
   const isPatient = role === 'patient';
   const canManage = role === 'doctor' || role === 'assistant';
   const [reports, setReports] = useState<MedicalReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [accessDenied, setAccessDenied] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingReportId, setEditingReportId] = useState<string | null>(null);
   const [label, setLabel] = useState('');
@@ -67,24 +76,28 @@ export default function MedicalReportsScreen() {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError('');
+    setAccessDenied(false);
     try {
       const patientProfileId = isPatient
         ? (await domainApi.patientMe()).id
-        : requestedPatientProfileId;
+        : requestedPatientId;
       if (!patientProfileId) {
         setReports([]);
-        setError('Open medical reports from a patient appointment to select a patient.');
+        setError('Select a patient to view medical reports.');
         return;
       }
       const response = await domainApi.medicalReports(patientProfileId);
       setReports(response.results);
     } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 403) {
+        setAccessDenied(true);
+      }
       setError(errorMessage(reason, 'Unable to load medical reports.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [isPatient, requestedPatientProfileId, user]);
+  }, [isPatient, requestedPatientId, user]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -96,7 +109,7 @@ export default function MedicalReportsScreen() {
   if (!user) return null;
   if (!isPatient && !canManage) return <Redirect href="/(app)/(tabs)/profile" />;
 
-  const patientProfileId = isPatient ? '' : requestedPatientProfileId;
+  const patientProfileId = isPatient ? '' : requestedPatientId;
   const beginCreate = () => {
     setEditingReportId(null);
     setLabel('');
@@ -195,10 +208,10 @@ export default function MedicalReportsScreen() {
     }
   };
 
-  const canRetry = isPatient || Boolean(requestedPatientProfileId);
+  const canRetry = isPatient || Boolean(requestedPatientId);
   return (
     <View style={StyleSheet.flatten([styles.screen, { backgroundColor: theme.background }])}>
-      <Stack.Screen options={{ title: isPatient ? 'My medical reports' : 'Patient medical reports' }} />
+      <Stack.Screen options={{ title: isPatient ? 'My medical reports' : patientName || 'Patient reports' }} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -211,7 +224,7 @@ export default function MedicalReportsScreen() {
       >
           <View style={styles.header}>
             <Text style={[styles.title, { color: theme.text }]}>
-              {isPatient ? 'My medical reports' : 'Patient medical reports'}
+              {isPatient ? 'My medical reports' : patientName || 'Patient medical reports'}
             </Text>
             <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
               {isPatient
@@ -220,7 +233,7 @@ export default function MedicalReportsScreen() {
             </Text>
           </View>
 
-          {canManage && requestedPatientProfileId ? (
+          {canManage && requestedPatientId ? (
             <Pressable
               accessibilityRole="button"
               disabled={saving}
@@ -316,7 +329,9 @@ export default function MedicalReportsScreen() {
             </View>
           ) : error ? (
             <View style={styles.state}>
-              <Text style={[styles.stateTitle, { color: theme.text }]}>Unable to load reports</Text>
+              <Text style={[styles.stateTitle, { color: accessDenied ? Brand.danger : theme.text }]}>
+                {accessDenied ? 'Access denied' : 'Unable to load reports'}
+              </Text>
               <Text style={styles.error}>{error}</Text>
               {canRetry ? (
                 <Pressable accessibilityRole="button" onPress={() => void load()} style={styles.primaryButton}>
