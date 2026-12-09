@@ -1,14 +1,6 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Brand, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
@@ -20,7 +12,6 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-
   const submit = async () => {
     setSubmitting(true);
     try {
@@ -31,174 +22,99 @@ export default function LoginScreen() {
       setSubmitting(false);
     }
   };
-
-  const disabled = !email.trim() || !password || submitting || loading;
+  const disabled = submitting || loading || !email.trim() || !password;
 
   return (
-    <ScrollView
-      contentContainerStyle={[
-        styles.container,
-        { backgroundColor: theme.background },
-      ]}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.content}>
-        <View style={styles.brandMark}>
-          <Text style={styles.brandInitial}>D</Text>
-        </View>
-        <View style={styles.heading}>
-          <Text style={[styles.eyebrow, { color: Brand.primary }]}>DOCTAPP</Text>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <View style={styles.brandMark}><Text style={styles.brandInitial}>D</Text></View>
+          <Text style={styles.brandName}>DocTapp</Text>
           <Text style={[styles.title, { color: theme.text }]}>Welcome back</Text>
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Sign in to manage your healthcare in one place.
+            Sign in to continue to your care.
           </Text>
         </View>
 
-        <View style={styles.form}>
-          <TextInput
-            accessibilityLabel="Email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            onChangeText={setEmail}
-            placeholder="Email address"
-            placeholderTextColor={theme.textSecondary}
-            returnKeyType="next"
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.backgroundElement,
-                borderColor: theme.backgroundSelected,
-                color: theme.text,
-              },
-            ]}
-            value={email}
-          />
-          <TextInput
-            accessibilityLabel="Password"
-            autoCapitalize="none"
-            onChangeText={setPassword}
-            onSubmitEditing={() => {
-              if (!disabled) void submit();
-            }}
-            placeholder="Password"
-            placeholderTextColor={theme.textSecondary}
-            returnKeyType="go"
-            secureTextEntry
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.backgroundElement,
-                borderColor: theme.backgroundSelected,
-                color: theme.text,
-              },
-            ]}
-            value={password}
-          />
-        </View>
+        <View style={[styles.form, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
+          <View style={styles.field}>
+            <Text style={[styles.label, { color: theme.text }]}>Email address</Text>
+            <TextInput
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              placeholder="you@example.com"
+              placeholderTextColor={theme.textSecondary}
+              value={email}
+              onChangeText={setEmail}
+              style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}
+              accessibilityLabel="Email address"
+              returnKeyType="next"
+            />
+          </View>
+          <View style={styles.field}>
+            <Text style={[styles.label, { color: theme.text }]}>Password</Text>
+            <TextInput
+              secureTextEntry
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              placeholderTextColor={theme.textSecondary}
+              value={password}
+              onChangeText={setPassword}
+              style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}
+              accessibilityLabel="Password"
+              returnKeyType="go"
+              onSubmitEditing={() => {
+                if (!disabled) void submit();
+              }}
+            />
+          </View>
 
-        <Link href="/forgot-password" asChild>
-          <Pressable accessibilityRole="button" style={styles.forgotLink}>
-            <Text style={styles.linkText}>Forgot password?</Text>
+          <Link href="/forgot-password" style={styles.forgotLink}>Forgot password?</Link>
+          {!!error && <Text style={styles.error}>{error}</Text>}
+          <Pressable
+            style={({ pressed }) => [
+              styles.primaryButton,
+              disabled && styles.disabledButton,
+              pressed && !disabled && styles.pressedButton,
+            ]}
+            onPress={() => void submit()}
+            disabled={disabled}
+            accessibilityRole="button">
+            {submitting || loading
+              ? <ActivityIndicator color="#fff" />
+              : <Text style={styles.primaryButtonText}>Sign in</Text>}
           </Pressable>
-        </Link>
-
-        {!!error && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        )}
-
-        <Pressable
-          accessibilityRole="button"
-          disabled={disabled}
-          onPress={() => void submit()}
-          style={({ pressed }) => [
-            styles.primaryButton,
-            disabled && styles.disabled,
-            pressed && !disabled && styles.pressed,
-          ]}
-        >
-          {submitting || loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.primaryButtonText}>Sign in</Text>
-          )}
-        </Pressable>
+        </View>
 
         <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: theme.textSecondary }]}>
-            New to DocTapp?
-          </Text>
-          <Link href="/register" asChild>
-            <Pressable accessibilityRole="button">
-              <Text style={styles.linkText}>Create an account</Text>
-            </Pressable>
-          </Link>
+          <Text style={{ color: theme.textSecondary }}>New to DocTapp?</Text>
+          <Link href="/register" style={styles.footerLink}>Create an account</Link>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: Spacing.four,
-  },
-  content: {
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
-    gap: Spacing.three,
-  },
-  brandMark: {
-    width: 64,
-    height: 64,
-    borderRadius: 22,
-    backgroundColor: Brand.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandInitial: { color: '#fff', fontSize: 34, fontWeight: '800' },
-  heading: { gap: Spacing.one },
-  eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
-  title: { fontSize: 30, fontWeight: '800' },
-  subtitle: { fontSize: 15, lineHeight: 22 },
-  form: { gap: Spacing.two },
-  input: {
-    minHeight: 54,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: Spacing.three,
-    fontSize: 15,
-  },
-  forgotLink: { alignSelf: 'flex-end', paddingVertical: Spacing.one },
-  linkText: { color: Brand.primary, fontSize: 14, fontWeight: '700' },
-  primaryButton: {
-    minHeight: 54,
-    borderRadius: 14,
-    backgroundColor: Brand.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  screen: { flex: 1 },
+  container: { flexGrow: 1, justifyContent: 'center', padding: Spacing.three, paddingVertical: Spacing.five, gap: Spacing.four },
+  header: { alignItems: 'center', gap: Spacing.one },
+  brandMark: { width: 56, height: 56, borderRadius: 28, backgroundColor: Brand.primary, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.one },
+  brandInitial: { color: '#fff', fontSize: 30, fontWeight: '800' },
+  brandName: { color: Brand.primary, fontSize: 16, fontWeight: '800', letterSpacing: 0.6 },
+  title: { fontSize: 28, fontWeight: '800', marginTop: Spacing.two },
+  subtitle: { fontSize: 14, textAlign: 'center' },
+  form: { borderWidth: 1, borderRadius: 20, padding: Spacing.three, gap: Spacing.three, shadowColor: '#10201E', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  field: { gap: Spacing.one },
+  label: { fontSize: 13, fontWeight: '600' },
+  input: { minHeight: 50, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 15 },
+  forgotLink: { color: Brand.primary, textAlign: 'right', fontWeight: '700', paddingVertical: Spacing.one },
+  error: { color: Brand.danger, textAlign: 'center' },
+  primaryButton: { minHeight: 52, borderRadius: 14, backgroundColor: Brand.primary, alignItems: 'center', justifyContent: 'center', shadowColor: Brand.primary, shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  disabledButton: { opacity: 0.6 },
+  pressedButton: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: Spacing.one,
-    paddingTop: Spacing.two,
-  },
-  footerText: { fontSize: 14 },
-  error: {
-    color: Brand.danger,
-    backgroundColor: '#FFF0F1',
-    borderRadius: 12,
-    padding: Spacing.two,
-    textAlign: 'center',
-  },
-  disabled: { opacity: 0.6 },
-  pressed: { opacity: 0.75 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: Spacing.one },
+  footerLink: { color: Brand.primary, fontWeight: '700', paddingVertical: Spacing.two },
 });
