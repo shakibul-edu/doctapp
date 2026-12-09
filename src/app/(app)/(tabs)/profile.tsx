@@ -1,6 +1,6 @@
-import { Link, type Href } from "expo-router";
+import { Link, useFocusEffect, type Href } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -17,7 +17,7 @@ import { mediaUrl } from "@/config/api";
 import { Brand, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
 import { useTheme } from "@/hooks/use-theme";
-import type { PatientProfile } from "@/types/domain";
+import type { Doctor, PatientProfile } from "@/types/domain";
 import { errorMessage, formatDate, roleName } from "@/utils/domain";
 
 type ProfileSymbol = SymbolViewProps["name"];
@@ -59,6 +59,16 @@ const ACTION_SYMBOLS = {
     android: "local_hospital",
     web: "local_hospital",
   },
+  patients: {
+    ios: "person.3.fill",
+    android: "groups",
+    web: "groups",
+  },
+  reports: {
+    ios: "doc.text.image",
+    android: "medical_information",
+    web: "medical_information",
+  },
 } satisfies Record<string, ProfileSymbol>;
 const CHEVRON_SYMBOL: ProfileSymbol = {
   ios: "chevron.right",
@@ -70,12 +80,14 @@ export default function ProfileScreen() {
   const theme = useTheme();
   const { user, signOut } = useAuth();
   const [patient, setPatient] = useState<PatientProfile | null>(null);
+  const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [failedProfileImageUrl, setFailedProfileImageUrl] = useState<
     string | null
   >(null);
+
   const load = useCallback(
     async (refresh = false) => {
       if (!user) return;
@@ -83,8 +95,12 @@ export default function ProfileScreen() {
       else setLoading(true);
       setError("");
       try {
-        if (roleName(user.role) === "patient")
+        const role = roleName(user.role);
+        if (role === "patient") {
           setPatient(await domainApi.patientMe());
+        } else if (role === "doctor") {
+          setDoctor(await domainApi.doctorMe());
+        }
       } catch (reason) {
         setError(errorMessage(reason, "Unable to load your profile."));
       } finally {
@@ -94,13 +110,17 @@ export default function ProfileScreen() {
     },
     [user],
   );
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void load();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [load]);
-  if (!user)
+
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setTimeout(() => {
+        void load();
+      }, 0);
+      return () => clearTimeout(timer);
+    }, [load]),
+  );
+
+  if (!user) {
     return (
       <ScrollView
         style={{ backgroundColor: theme.background }}
@@ -122,13 +142,13 @@ export default function ProfileScreen() {
         </Link>
         <Link href="/(auth)/register" asChild>
           <Pressable
-            style={[
+            style={StyleSheet.flatten([
               styles.guestSecondary,
               {
                 backgroundColor: theme.backgroundElement,
                 borderColor: theme.backgroundSelected,
               },
-            ]}
+            ])}
             accessibilityRole="button"
           >
             <Text style={styles.guestSecondaryText}>Create an account</Text>
@@ -136,22 +156,29 @@ export default function ProfileScreen() {
         </Link>
       </ScrollView>
     );
+  }
+
   const role = roleName(user.role);
-  if (loading)
+  if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: theme.background }]}>
         <ActivityIndicator color={Brand.primary} />
         <Text style={{ color: theme.textSecondary }}>Loading profile...</Text>
       </View>
     );
+  }
+
   const profileImageUrl = mediaUrl(
     role === "patient"
       ? (patient?.profile_picture ?? null)
-      : user.profile_image,
+      : role === "doctor"
+        ? (doctor?.profile_picture ?? null)
+        : user.profile_image,
   );
   const profileImageFailed =
     profileImageUrl !== null && failedProfileImageUrl === profileImageUrl;
   const actions: ProfileAction[] = [];
+
   if (role === "patient") {
     actions.push(
       {
@@ -171,6 +198,12 @@ export default function ProfileScreen() {
         label: "My appointments",
         description: "Review your upcoming and past visits.",
         symbol: ACTION_SYMBOLS.appointments,
+      },
+      {
+        href: "/(app)/medical-reports" as Href,
+        label: "My medical reports",
+        description: "View your medical reports and images.",
+        symbol: ACTION_SYMBOLS.reports,
       },
     );
   }
@@ -219,12 +252,20 @@ export default function ProfileScreen() {
     );
   }
   if (role === "doctor" || role === "assistant") {
-    actions.push({
-      href: "/(app)/doctor-appointments" as Href,
-      label: "Manage appointments",
-      description: "Review and manage patient bookings.",
-      symbol: ACTION_SYMBOLS.appointments,
-    });
+    actions.push(
+      {
+        href: "/(app)/doctor-appointments" as Href,
+        label: "Manage appointments",
+        description: "Review and manage patient bookings.",
+        symbol: ACTION_SYMBOLS.appointments,
+      },
+      {
+        href: "/(app)/patients" as Href,
+        label: "Manage patients",
+        description: "Search patients and view their medical reports.",
+        symbol: ACTION_SYMBOLS.patients,
+      },
+    );
   }
   actions.push({
     href: "/(app)/hospitals" as Href,
@@ -246,9 +287,7 @@ export default function ProfileScreen() {
       }
     >
       <View style={styles.pageHeader}>
-        <Text style={[styles.pageTitle, { color: theme.text }]}>
-          Your profile
-        </Text>
+        <Text style={[styles.pageTitle, { color: theme.text }]}>Your profile</Text>
         <Text style={{ color: theme.textSecondary }}>
           Manage your details and account tools.
         </Text>
@@ -331,9 +370,7 @@ export default function ProfileScreen() {
                   },
                 ]}
               >
-                <Text
-                  style={[styles.detailLabel, { color: theme.textSecondary }]}
-                >
+                <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>
                   {label}
                 </Text>
                 <Text style={[styles.detailValue, { color: theme.text }]}>
@@ -395,11 +432,7 @@ function ProfileActionLink({
         accessibilityRole="button"
       >
         <View style={styles.actionIcon}>
-          <SymbolView
-            name={action.symbol}
-            size={22}
-            tintColor={Brand.primary}
-          />
+          <SymbolView name={action.symbol} size={22} tintColor={Brand.primary} />
         </View>
         <View style={styles.actionCopy}>
           <Text
@@ -417,9 +450,7 @@ function ProfileActionLink({
             {action.description}
           </Text>
         </View>
-        <View
-          style={[styles.actionArrow, { backgroundColor: theme.background }]}
-        >
+        <View style={[styles.actionArrow, { backgroundColor: theme.background }]}>
           <SymbolView
             name={CHEVRON_SYMBOL}
             size={16}

@@ -1,8 +1,9 @@
 import { request } from '@/api/client';
 import type {
-  Chamber, Doctor, DoctorAssistant, DoctorAssistantCreate,
+  AssistantDoctor, Chamber, Doctor, DoctorAssistant, DoctorAssistantCreate,
   DoctorFilterOptions, DoctorHospitalOption, DoctorSpecialtyOption, Hospital, Paginated, PatientProfile,
   AvailabilityResponse, Appointment, DoctorSchedule, ScheduleException,
+  MedicalReport, ManagedPatient,
 } from '@/types/domain';
 
 export type FilterOptionsResponse = DoctorFilterOptions;
@@ -55,6 +56,29 @@ export const domainApi = {
   patientMe: () => request<PatientProfile>('/patients/me/'),
   updatePatientMe: (body: Record<string, unknown> | FormData) =>
     request<PatientProfile>('/patients/me/', { method: 'PATCH', body }),
+  medicalReports: (patientProfileId: string) =>
+    request<Paginated<MedicalReport>>(`/medical-records/patients/${encodeURIComponent(patientProfileId)}/reports/`),
+  medicalReport: (patientId: string, reportId: string) =>
+    request<MedicalReport>(
+      `/medical-records/patients/${encodeURIComponent(patientId)}/reports/${encodeURIComponent(reportId)}/`,
+    ),
+  createMedicalReport: (patientProfileId: string, body: FormData, onUploadProgress: (progress: number) => void) =>
+    request<MedicalReport>(`/medical-records/patients/${encodeURIComponent(patientProfileId)}/reports/`, {
+      method: 'POST',
+      body,
+      timeoutMs: 120_000,
+      onUploadProgress,
+    }),
+  updateMedicalReport: (
+    patientProfileId: string,
+    reportId: string,
+    body: FormData,
+    onUploadProgress: (progress: number) => void,
+  ) =>
+    request<MedicalReport>(
+      `/medical-records/patients/${encodeURIComponent(patientProfileId)}/reports/${encodeURIComponent(reportId)}/`,
+      { method: 'PATCH', body, timeoutMs: 120_000, onUploadProgress },
+    ),
   doctors: (filters: DoctorFilters = {}, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (filters.search) params.set('search', filters.search);
@@ -82,7 +106,14 @@ export const domainApi = {
     request<DoctorHospitalOption[]>('/doctors/hospitals/', { skipAuth: true }),
   updateDoctorMe: (body: Record<string, unknown> | FormData) =>
     request<import('@/types/domain').DoctorWrite>('/doctors/me/', { method: 'PATCH', body }),
-  assistantDoctors: () => request<Paginated<Doctor>>('/assistants/me/doctors/'),
+  assistantDoctors: () => request<Paginated<AssistantDoctor> | AssistantDoctor[]>('/assistants/me/doctors/'),
+  managedPatients: (params: { doctorId?: string; page?: number } = {}) => {
+    const search = new URLSearchParams();
+    if (params.doctorId) search.set('doctor_id', params.doctorId);
+    if (params.page) search.set('page', String(params.page));
+    const query = search.toString();
+    return request<Paginated<ManagedPatient>>(`/patients/managed/${query ? `?${query}` : ''}`);
+  },
   doctorAssistants: () => request<Paginated<DoctorAssistant>>('/doctors/me/assistants/'),
   authorizeAssistant: (body: DoctorAssistantCreate) =>
     request<DoctorAssistant>('/doctors/me/assistants/', { method: 'POST', body }),

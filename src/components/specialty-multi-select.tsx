@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { Brand, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { DoctorSpecialtyOption } from '@/types/domain';
 
@@ -55,7 +56,7 @@ export function SpecialtyMultiSelect({ options, selectedIds, onChange, disabled 
         ]}
       />
       {expanded ? (
-        <View style={[styles.dropdown, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        <View style={[styles.dropdown, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
           <ScrollView
             style={styles.results}
             keyboardShouldPersistTaps="handled"
@@ -112,9 +113,9 @@ export function SpecialtyMultiSelect({ options, selectedIds, onChange, disabled 
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 8 },
-  search: { borderWidth: 1, borderRadius: 8, minHeight: 48, paddingHorizontal: 12 },
-  dropdown: { borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
+  container: { gap: Spacing.two },
+  search: { borderWidth: 1, borderRadius: 12, minHeight: 48, paddingHorizontal: 12 },
+  dropdown: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   results: { maxHeight: 220 },
   result: {
     minHeight: 48,
@@ -124,9 +125,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  selectedMark: { color: '#1769aa', fontWeight: '700' },
+  selectedMark: { color: Brand.primary, fontWeight: '700' },
   empty: { padding: 12 },
-  selectedList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  selectedChip: { borderRadius: 18, backgroundColor: '#e8f0fa', paddingHorizontal: 12, paddingVertical: 8 },
-  selectedChipText: { color: '#1769aa', fontWeight: '600' },
+  selectedList: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  selectedChip: { borderRadius: 18, backgroundColor: Brand.softMint, paddingHorizontal: 12, paddingVertical: 8 },
+  selectedChipText: { color: Brand.primaryDark, fontWeight: '600' },
 });

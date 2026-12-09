@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Brand, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
@@ -10,9 +10,19 @@ export default function RegisterScreen() {
   const theme = useTheme();
   const { signUp, error } = useAuth();
   const [values, setValues] = useState({ email: '', password: '', first_name: '', last_name: '', phone_number: '' });
+  const [submitting, setSubmitting] = useState(false);
   const update = (key: keyof typeof values, value: string) => setValues((current) => ({ ...current, [key]: value }));
-  const submit = () => signUp(values).catch(() => undefined);
-  const disabled = !values.email.trim() || !values.password || !values.first_name.trim();
+  const submit = async () => {
+    setSubmitting(true);
+    try {
+      await signUp(values);
+    } catch {
+      // signUp stores the user-facing message in auth context.
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  const disabled = submitting || !values.email.trim() || !values.password || !values.first_name.trim();
   const fieldLabels = {
     first_name: 'First name',
     last_name: 'Last name',
@@ -71,10 +81,12 @@ export default function RegisterScreen() {
               disabled && styles.disabledButton,
               pressed && !disabled && styles.pressedButton,
             ]}
-            onPress={submit}
+            onPress={() => void submit()}
             disabled={disabled}
             accessibilityRole="button">
-            <Text style={styles.primaryButtonText}>Create account</Text>
+            {submitting
+              ? <ActivityIndicator color="#fff" />
+              : <Text style={styles.primaryButtonText}>Create account</Text>}
           </Pressable>
         </View>
 

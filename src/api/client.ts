@@ -7,6 +7,7 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
   isRefreshRequest?: boolean;
   skipAuth?: boolean;
   timeoutMs?: number;
+  onUploadProgress?: (progress: number) => void;
 };
 
 let refreshPromise: Promise<AuthTokens | null> | null = null;
@@ -18,16 +19,71 @@ export function setRefreshFailureHandler(handler: (() => void) | null): void {
 
 async function parseResponse(response: Response): Promise<unknown> {
   const text = await response.text();
+  return parseResponseText(text, response.headers.get('content-type'));
+}
+
+function parseResponseText(text: string, contentType: string | null): unknown {
   if (!text) return null;
   try {
     return JSON.parse(text);
   } catch {
-    const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
-    if (contentType.includes('text/html') || /<!doctype html|<html[\s>]/i.test(text)) {
+    if (contentType?.toLowerCase().includes('text/html') || /<!doctype html|<html[\s>]/i.test(text)) {
       return { detail: 'The server encountered an error. Please try again.' };
     }
     return { detail: text };
   }
+}
+
+function sendFormDataWithProgress(
+  url: string,
+  method: string,
+  headers: Headers,
+  body: FormData,
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+  onUploadProgress: (progress: number) => void,
+): Promise<{ status: number; payload: unknown }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.timeout = timeoutMs;
+    headers.forEach((value, key) => xhr.setRequestHeader(key, value));
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+
+    const abort = () => xhr.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    const cleanup = () => signal?.removeEventListener('abort', abort);
+
+    xhr.onload = () => {
+      cleanup();
+      onUploadProgress(100);
+      resolve({
+        status: xhr.status,
+        payload: parseResponseText(xhr.responseText, xhr.getResponseHeader('content-type')),
+      });
+    };
+    xhr.onerror = () => {
+      cleanup();
+      reject(new ApiError(0, { detail: 'Unable to connect to the server. Check your network connection.' }));
+    };
+    xhr.ontimeout = () => {
+      cleanup();
+      reject(new ApiError(408, { detail: 'The request timed out. Please try again.' }));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(signal?.aborted ? new Error('The request was cancelled.') : new ApiError(0, { detail: 'Unable to connect to the server. Check your network connection.' }));
+    };
+    if (signal?.aborted) {
+      xhr.abort();
+      return;
+    }
+    xhr.send(body);
+  });
 }
 
 async function refreshTokens(): Promise<AuthTokens | null> {
@@ -54,7 +110,7 @@ async function refreshTokens(): Promise<AuthTokens | null> {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}, retry = true): Promise<T> {
-  const { isRefreshRequest, skipAuth, body, headers, timeoutMs = 20_000, ...init } = options;
+  const { isRefreshRequest, skipAuth, body, headers, timeoutMs = 20_000, onUploadProgress, ...init } = options;
   const requestHeaders = new Headers(headers);
   if (!(body instanceof FormData)) requestHeaders.set('Content-Type', 'application/json');
   if (!skipAuth) {
@@ -74,15 +130,28 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
     timeoutController.abort();
   }, timeoutMs);
 
-  let response: Response;
+  let response: Response | null = null;
+  let uploadResponse: { status: number; payload: unknown } | null = null;
   try {
-    response = await fetch(apiUrl(path), {
-      ...init,
-      signal: timeoutController.signal,
-      method: init.method ?? 'GET',
-      headers: requestHeaders,
-      body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
-    });
+    if (body instanceof FormData && onUploadProgress) {
+      uploadResponse = await sendFormDataWithProgress(
+        apiUrl(path),
+        init.method ?? 'GET',
+        requestHeaders,
+        body,
+        timeoutMs,
+        timeoutController.signal,
+        onUploadProgress,
+      );
+    } else {
+      response = await fetch(apiUrl(path), {
+        ...init,
+        signal: timeoutController.signal,
+        method: init.method ?? 'GET',
+        headers: requestHeaders,
+        body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
+      });
+    }
   } catch (error) {
     if (timeoutController.signal.aborted && !init.signal?.aborted) {
       throw new ApiError(408, { detail: 'The request timed out. Please try again.' });
@@ -96,17 +165,19 @@ export async function request<T>(path: string, options: RequestOptions = {}, ret
     init.signal?.removeEventListener('abort', abortFromExternalSignal);
   }
 
-  if (response.status === 401 && retry && !isRefreshRequest && !skipAuth) {
+  const status = response?.status ?? uploadResponse!.status;
+  if (status === 401 && retry && !isRefreshRequest && !skipAuth) {
     const tokens = await refreshTokens();
     if (tokens) return request<T>(path, options, false);
     await clearTokens();
     onRefreshFailure?.();
   }
 
-  if (!response.ok) {
-    throw new ApiError(response.status, (await parseResponse(response)) as ApiErrorPayload);
+  const payload = uploadResponse?.payload ?? (response ? await parseResponse(response) : null);
+  if ((response && !response.ok) || (uploadResponse && status >= 400)) {
+    throw new ApiError(status, payload as ApiErrorPayload);
   }
-  return (await parseResponse(response)) as T;
+  return payload as T;
 }
 
 export const api = {

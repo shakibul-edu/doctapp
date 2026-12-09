@@ -1,3 +1,4 @@
+import { useFocusEffect } from "expo-router";
 import {
   TabList,
   TabSlot,
@@ -7,7 +8,7 @@ import {
   type TabTriggerSlotProps,
 } from "expo-router/ui";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -47,23 +48,33 @@ export default function AppTabs() {
   >(null);
   const accountProfileImageUrl = mediaUrl(user?.profile_image ?? null);
 
-  useEffect(() => {
-    if (!user || (role !== "patient" && role !== "doctor")) return;
-    const userId = String(user.id);
-    const request =
-      role === "patient" ? domainApi.patientMe() : domainApi.doctorMe();
-    void request
-      .then((profile) =>
-        setOwnProfileImage({
-          userId,
-          role,
-          url: mediaUrl(profile.profile_picture ?? null),
-        }),
-      )
-      .catch(() =>
-        setOwnProfileImage({ userId, role, url: accountProfileImageUrl }),
-      );
-  }, [user, role, accountProfileImageUrl]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!user || (role !== "patient" && role !== "doctor")) return;
+      let active = true;
+      const userId = String(user.id);
+      const request =
+        role === "patient" ? domainApi.patientMe() : domainApi.doctorMe();
+      void request
+        .then((profile) => {
+          if (active) {
+            setOwnProfileImage({
+              userId,
+              role,
+              url: mediaUrl(profile.profile_picture ?? null),
+            });
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setOwnProfileImage({ userId, role, url: accountProfileImageUrl });
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, [user, role, accountProfileImageUrl]),
+  );
 
   const currentProfileImage =
     ownProfileImage?.userId === String(user?.id) &&

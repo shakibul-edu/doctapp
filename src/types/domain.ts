@@ -18,6 +18,34 @@ export type PatientProfile = {
   updated_at: string;
 };
 
+export type MedicalReportImage = {
+  id: string;
+  url: string;
+  created_at: string;
+};
+
+export type MedicalReport = {
+  id: string;
+  patient_id: string;
+  label: string;
+  images: MedicalReportImage[];
+  uploaded_by: string;
+  uploaded_by_name: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ManagedPatient = {
+  id: string;
+  patient_profile_id: string | null;
+  full_name: string;
+  email: string;
+  phone_number: string | null;
+  date_of_birth: string | null;
+  gender: string | null;
+  profile_picture: string | null;
+};
+
 export type Doctor = {
   id: string;
   professional_name?: string | null;
@@ -28,6 +56,7 @@ export type Doctor = {
   specialties?: DoctorSpecialtyValue[] | null;
   qualifications?: string | null;
   experience_years?: number | null;
+  medical_registration_number?: string | null;
   consultation_fee?: string | number | null;
   languages?: unknown;
   hospital_ids?: string[] | string | null;
@@ -36,6 +65,11 @@ export type Doctor = {
   verification_status?: 'APPROVED' | 'PENDING' | 'REJECTED' | string | null;
   created_at?: string | null;
   updated_at?: string | null;
+};
+
+export type AssistantDoctor = Doctor & {
+  active?: boolean;
+  can_view_patient_profiles?: boolean;
 };
 
 export type DoctorWrite = {
