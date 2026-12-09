@@ -1,7 +1,7 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -55,35 +55,52 @@ export default function DoctorProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
-  useEffect(() => {
-    if (!isDoctor) return;
-    domainApi
-      .doctorMe()
-      .then((value) => {
-        setDoctor(value);
-        setProfessionalName(value.professional_name ?? '');
-        setBio(value.bio ?? '');
-        setSpecialties((value.specialties ?? []).map(specialtyId));
-        setQualifications(value.qualifications ?? '');
-        setExperience(String(value.experience_years ?? ''));
-        setFee(
-          typeof value.consultation_fee === 'number'
-            ? String(value.consultation_fee)
-            : value.consultation_fee ?? '',
-        );
-        setLanguages(
-          Array.isArray(value.languages)
-            ? value.languages.join(', ')
-            : typeof value.languages === 'string'
-              ? value.languages
-              : '',
-        );
-      })
-      .catch((reason) =>
-        setMessage(errorMessage(reason, 'Unable to load doctor profile.')),
-      )
-      .finally(() => setLoading(false));
-  }, [isDoctor, userId]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isDoctor || userId == null) {
+        setLoading(false);
+        return;
+      }
+      let active = true;
+      setLoading(true);
+      setMessage('');
+      domainApi
+        .doctorMe()
+        .then((value) => {
+          if (!active) return;
+          setDoctor(value);
+          setProfessionalName(value.professional_name ?? '');
+          setBio(value.bio ?? '');
+          setSpecialties((value.specialties ?? []).map(specialtyId));
+          setQualifications(value.qualifications ?? '');
+          setExperience(String(value.experience_years ?? ''));
+          setRegistration(value.medical_registration_number ?? '');
+          setFee(
+            typeof value.consultation_fee === 'number'
+              ? String(value.consultation_fee)
+              : value.consultation_fee ?? '',
+          );
+          setLanguages(
+            Array.isArray(value.languages)
+              ? value.languages.join(', ')
+              : typeof value.languages === 'string'
+                ? value.languages
+                : '',
+          );
+        })
+        .catch((reason) => {
+          if (active) {
+            setMessage(errorMessage(reason, 'Unable to load doctor profile.'));
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [isDoctor, userId]),
+  );
 
   if (!user) return null;
   if (roleName(user.role) !== 'doctor') {

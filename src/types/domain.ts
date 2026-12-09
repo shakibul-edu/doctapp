@@ -56,6 +56,7 @@ export type Doctor = {
   specialties?: DoctorSpecialtyValue[] | null;
   qualifications?: string | null;
   experience_years?: number | null;
+  medical_registration_number?: string | null;
   consultation_fee?: string | number | null;
   languages?: unknown;
   hospital_ids?: string[] | string | null;
