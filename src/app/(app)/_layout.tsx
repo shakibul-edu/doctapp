@@ -7,6 +7,7 @@ export default function AppLayout() {
   if (loading) return null;
   return <Stack screenOptions={{ headerShown: false }}>
     <Stack.Screen name="(tabs)" />
+    <Stack.Screen name="triage" options={{ headerShown: true, title: 'Symptom care guide' }} />
     <Stack.Screen name="edit-profile" options={{ headerShown: true, title: 'Edit profile' }} />
     <Stack.Screen name="change-password" options={{ headerShown: true, title: 'Change password' }} />
     <Stack.Screen name="doctor-profile" options={{ headerShown: true, title: 'Doctor profile' }} />

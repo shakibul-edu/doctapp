@@ -212,6 +212,20 @@ function PatientHome() {
         <BrowseTile label="Appointments" detail="Your visits" onPress={() => router.push('/(app)/appointment' as never)} />
       </View>
 
+      {user && roleName(user.role) === 'patient' && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open symptom care guide"
+          onPress={() => router.push('/(app)/triage' as never)}
+          style={styles.triageBanner}>
+          <View style={styles.bannerCopy}>
+            <Text style={styles.triageTitle}>Not sure which care to seek?</Text>
+            <Text style={styles.triageSubtitle}>Describe your symptoms to navigate to a specialist.</Text>
+          </View>
+          <Text style={styles.bannerAction}>Chat</Text>
+        </Pressable>
+      )}
+
       <View style={styles.sectionHeading}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Top doctors</Text>
         <Pressable onPress={() => searchDoctors('')}>
@@ -426,6 +440,9 @@ const styles = StyleSheet.create({
   browseDetail: { fontSize: 11 },
   loadingDoctors: { minHeight: 100, alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
   scheduleBanner: { backgroundColor: Brand.primary, borderRadius: 17, padding: Spacing.three, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  triageBanner: { backgroundColor: Brand.softMint, borderRadius: 17, padding: Spacing.three, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  triageTitle: { color: '#10201E', fontSize: 15, fontWeight: '800' },
+  triageSubtitle: { color: '#344E49', fontSize: 12, lineHeight: 17 },
   bannerCopy: { flex: 1, gap: 5 },
   bannerTitle: { color: '#fff', fontSize: 17, fontWeight: '700' },
   bannerSubtitle: { color: '#E3F2EF', fontSize: 13, lineHeight: 18 },

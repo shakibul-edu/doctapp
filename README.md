@@ -58,6 +58,10 @@ Doctor search loads public specialty and approved-hospital options from `/api/v1
 
 The API client adds JWT access tokens automatically, retries one request after a successful refresh, and clears the secure session and redirects to login when refresh authentication fails.
 
+## Symptom care guide
+
+Patients can open the symptom care guide from the home screen. It streams care-navigation responses from `POST /api/v1/doctors/triage/chat/` using the signed-in access token, and only displays specialty, doctor, and availability recommendations returned by the completed response. Appointment times are shown in Bangladesh time (`Asia/Dhaka`). The guide is not a diagnosis or a substitute for emergency care; urgent guidance directs patients to call 999 or go to the nearest emergency department.
+
 ## Commands
 
 ```bash

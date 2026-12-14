@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,31 +23,53 @@ import type { Doctor } from '@/types/domain';
 export default function DoctorsScreen() {
   const theme = useTheme();
   const safeAreaInsets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ search?: string; specialty?: string; hospital?: string }>();
+  const params = useLocalSearchParams<{
+    search?: string;
+    specialty?: string;
+    specialtyId?: string;
+    specialtyTitle?: string;
+    autoApplyFilter?: string;
+    hospital?: string;
+  }>();
+  const initialSpecialties = params.autoApplyFilter === 'true' && params.specialtyId
+    ? [params.specialtyId]
+    : params.specialty ? [params.specialty] : [];
   const [searchDraft, setSearchDraft] = useState(params.search ?? '');
-  const [search, setSearch] = useState('');
-  const [draftSpecialties, setDraftSpecialties] = useState<string[]>([]);
-  const [draftHospitals, setDraftHospitals] = useState<string[]>([]);
+  const [search, setSearch] = useState(params.search ?? '');
+  const [draftSpecialties, setDraftSpecialties] = useState<string[]>(initialSpecialties);
+  const [draftHospitals, setDraftHospitals] = useState<string[]>(params.hospital ? [params.hospital] : []);
   const [draftOrdering, setDraftOrdering] = useState('');
-  const [specialties, setSpecialties] = useState<string[]>([]);
-  const [hospitals, setHospitals] = useState<string[]>([]);
+  const [specialties, setSpecialties] = useState<string[]>(initialSpecialties);
+  const [hospitals, setHospitals] = useState<string[]>(params.hospital ? [params.hospital] : []);
   const [ordering, setOrdering] = useState('');
   const [filterVisible, setFilterVisible] = useState(false);
+  const skipRouteSyncRef = useRef(false);
   const filterOptions = useFilterOptions();
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearchDraft(params.search ?? '');
-      setSearch(params.search ?? '');
-      const selectedSpecialties = params.specialty ? [params.specialty] : [];
-      setSpecialties(selectedSpecialties);
-      setDraftSpecialties(selectedSpecialties);
-      const selectedHospitals = params.hospital ? [params.hospital] : [];
-      setHospitals(selectedHospitals);
-      setDraftHospitals(selectedHospitals);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [params.hospital, params.search, params.specialty]);
+    if (skipRouteSyncRef.current) {
+      skipRouteSyncRef.current = false;
+      return;
+    }
+
+    setSearchDraft(params.search ?? '');
+    setSearch(params.search ?? '');
+    const selectedSpecialties = params.autoApplyFilter === 'true' && params.specialtyId
+      ? [params.specialtyId]
+      : params.specialty ? [params.specialty] : [];
+    setSpecialties(selectedSpecialties);
+    setDraftSpecialties(selectedSpecialties);
+    const selectedHospitals = params.hospital ? [params.hospital] : [];
+    setHospitals(selectedHospitals);
+    setDraftHospitals(selectedHospitals);
+  }, [
+    params.autoApplyFilter,
+    params.hospital,
+    params.search,
+    params.specialty,
+    params.specialtyId,
+    params.specialtyTitle,
+  ]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchDraft), 400);
@@ -62,6 +84,13 @@ export default function DoctorsScreen() {
   }), [hospitals, ordering, search, specialties]);
 
   const list = useDoctorList(doctorFilters);
+  const routeSpecialtyOption = params.specialtyId && params.specialtyTitle
+    ? { id: params.specialtyId, name: params.specialtyTitle }
+    : null;
+  const specialtyOptions = routeSpecialtyOption &&
+    !filterOptions.options.specialties.some((option) => option.id === routeSpecialtyOption.id)
+    ? [routeSpecialtyOption, ...filterOptions.options.specialties]
+    : filterOptions.options.specialties;
   const activeFilterCount =
     (search ? 1 : 0) +
     specialties.length +
@@ -80,6 +109,28 @@ export default function DoctorsScreen() {
     setHospitals(draftHospitals);
     setOrdering(draftOrdering);
     setFilterVisible(false);
+    clearRouteParams(draftSpecialties.includes(params.specialtyId ?? ''));
+  };
+
+  const clearRouteParams = (preserveSpecialty = false) => {
+    const keepSpecialty = preserveSpecialty && Boolean(params.specialtyId);
+    if (
+      !params.search &&
+      !params.specialty &&
+      !params.hospital &&
+      (keepSpecialty || (!params.specialtyId && !params.specialtyTitle && !params.autoApplyFilter))
+    ) {
+      return;
+    }
+    skipRouteSyncRef.current = true;
+    router.setParams({
+      search: undefined,
+      specialty: undefined,
+      specialtyId: keepSpecialty ? params.specialtyId : undefined,
+      specialtyTitle: keepSpecialty ? params.specialtyTitle : undefined,
+      autoApplyFilter: keepSpecialty ? params.autoApplyFilter : undefined,
+      hospital: undefined,
+    });
   };
 
   const resetAll = () => {
@@ -91,6 +142,7 @@ export default function DoctorsScreen() {
     setSpecialties([]);
     setHospitals([]);
     setOrdering('');
+    clearRouteParams();
   };
 
   const openDoctor = (doctor: Doctor) => {
@@ -193,7 +245,7 @@ export default function DoctorsScreen() {
       <DoctorFilterSheet
         visible={filterVisible}
         onClose={() => setFilterVisible(false)}
-        specialties={filterOptions.options.specialties}
+        specialties={specialtyOptions}
         hospitals={filterOptions.options.hospitals}
         optionsLoading={filterOptions.loading}
         optionsError={filterOptions.error}
